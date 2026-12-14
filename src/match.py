@@ -46,8 +46,20 @@ NAME_LOOKALIKE_MIN = 90
 # OR a human saved a manual match override for that website slug (decisions DB).
 # Name similarity and phone never make a match on their own: names change, addresses don't.
 
+# /about: "In 2025 we welcomed the Harborview Care Group family of communities, and in 2026 we expanded
+# further with select communities joining us from Cedar Trail." Harborview joined fully, Cedar Trail only
+# partly. Higher = stronger claim to be the record Bellhaven took over. Any other parent (or none) = 0.
+ACQUIRED_PARENT_PRIORITY = {
+    "Harborview Care Group (Parent Account)": 2,   # all Harborview communities joined (2025)
+    "Cedar Trail Communities (Parent Account)": 1,  # select Cedar Trail communities joined (2026)
+}
+ACQUIRED_PARENT_LABEL = {
+    "Harborview Care Group (Parent Account)": "Harborview, full acquisition per /about",
+    "Cedar Trail Communities (Parent Account)": "Cedar Trail, select communities per /about",
+}
+
 # Duplicate-cluster survivor: the first rule that separates the accounts decides.
-# Each rule says what a GOOD survivor looks like. Lowest account_id breaks a full tie.
+# Each rule scores a GOOD survivor higher (True/False count as 1/0). Lowest account_id breaks a full tie.
 SURVIVOR_RULES = [
     ("already under Bellhaven parent", lambda a, site, contacts: a["parent_id"] == BELLHAVEN_PARENT_ID),
     ("lifetime_revenue > 0", lambda a, site, contacts: a["lifetime_revenue"] > 0),
@@ -55,6 +67,7 @@ SURVIVOR_RULES = [
      lambda a, site, contacts: bool(site["admin_norm"]) and site["admin_norm"] in contacts.get(a["account_id"], set())),
     ("care_type matches website offering", lambda a, site, contacts: a["care_type"] in site["care_mapped"]),
     ("phone matches website", lambda a, site, contacts: bool(a["phone_norm"]) and a["phone_norm"] == site["phone_norm"]),
+    ("acquired parent priority", lambda a, site, contacts: ACQUIRED_PARENT_PRIORITY.get(a["parent_name"], 0)),
 ]
 
 CONFIRMED = "CONFIRMED"
@@ -247,14 +260,18 @@ def care_info(site, acct):
 def choose_survivor(accts, site, contacts):
     """Return (survivor, rule label that decided it). See SURVIVOR_RULES."""
     def key(a):
-        return tuple(not rule(a, site, contacts) for _, rule in SURVIVOR_RULES) + (a["account_id"],)
+        # Negate the scores so a plain ascending sort puts the best account first.
+        return tuple(-int(rule(a, site, contacts)) for _, rule in SURVIVOR_RULES) + (a["account_id"],)
 
     ranked = sorted(accts, key=key)
-    best, runner_up = key(ranked[0]), key(ranked[1])
+    survivor = ranked[0]
+    best, runner_up = key(survivor), key(ranked[1])
     for i, (label, _) in enumerate(SURVIVOR_RULES):
         if best[i] != runner_up[i]:
-            return ranked[0], label
-    return ranked[0], "lowest account_id"
+            if label == "acquired parent priority":
+                label += f" ({ACQUIRED_PARENT_LABEL[survivor['parent_name']]})"
+            return survivor, label
+    return survivor, "lowest account_id"
 
 
 def evidence_text(acct, s):

@@ -1,0 +1,31 @@
+# Daily read-only run: pull CRM (GET only), scrape the site, match, generate proposals, dry-run them.
+# Nothing is written to the CRM here. Approvals happen in the review app.
+# NOTE: decisions.db is local state, so this runner starts with an empty one every day.
+# In production it would live in a shared database so the workflow and the review app see the same decisions.
+name: daily-pipeline
+
+on:
+  schedule:
+    - cron: "0 11 * * *"   # 6:00 AM US Eastern (standard time); GitHub cron is UTC
+  workflow_dispatch:
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    env:
+      CRM_TOKEN: ${{ secrets.BH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: python -m src.pipeline
+      - run: python -m src.dry_run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bellhaven-sync-${{ github.run_id }}
+          path: |
+            data/DRY_RUN.md
+            data/MATCH_REPORT.md
+            data/clean/match_report.csv

@@ -184,9 +184,17 @@ def link_chow(acct, current):
     evidence = (f"{old} '{acct['name']}' ({acct['parent_name']}) has revenue {money(acct['lifetime_revenue'])} and "
                 f"AR {money(acct['outstanding_ar'])}, is not on the Bellhaven website, and {new} '{current['name']}' "
                 f"({current['parent_name']}) is live at the same address {acct['billing_street']} {acct['billing_zip']}")
-    return make("LINK_CHOW", targets=[old], operations=[patch(old, {"chow_current_account": new})],
-                before={old: {"chow_current_account": ""}}, after={old: {"chow_current_account": new}},
-                evidence=evidence, sop="CHOW")
+    # The note goes on the CURRENT account. The old account gets ONLY chow_current_account (it is frozen).
+    source = (f"CRM, same address as {old}: {acct['billing_street']}, {acct['billing_city']} "
+              f"{acct['billing_state']} {acct['billing_zip']}")
+    reason = (f"Old account preserved for billing (revenue {money(acct['lifetime_revenue'])}, "
+              f"AR {money(acct['outstanding_ar'])})")
+    note = format_note([("chow_predecessor", "", f"{old} ({acct['name']})")], source, reason)
+    ops = [patch(old, {"chow_current_account": new}), patch(new, {}, note)]  # second PATCH: note only
+    return make("LINK_CHOW", targets=[old, new], operations=ops,
+                before={old: {"chow_current_account": ""}, new: {"parent_id": current["parent_id"]}},
+                after={old: {"chow_current_account": new}, new: {}},
+                note=note, evidence=evidence, sop="CHOW")
 
 
 def field_fix(r, acct, diffs):

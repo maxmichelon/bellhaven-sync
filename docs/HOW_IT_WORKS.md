@@ -1,9 +1,9 @@
 # How it works
 
-My own cheat sheet. Files in the order they were built. Line numbers are as of Phase 2.
+My own cheat sheet. Files in the order they were built. Line numbers are as of Phase 3.
 
-The big picture: **pull CRM → scrape site → normalize → match → classify → propose → store → (dry-run) execute.**
-Nothing writes to the CRM unless someone builds `CRMClient(allow_writes=True)` and calls `apply(..., dry_run=False)`.
+The big picture: **pull CRM → scrape site → normalize → match → classify → propose → store → review in app.py → execute.**
+Nothing writes to the CRM except the Approve button in `app.py`. It is the only place that builds `CRMClient(allow_writes=True)` and calls `apply(..., dry_run=False)`.
 
 ---
 
@@ -77,14 +77,15 @@ Compares every website location to every live CRM account, scores the evidence, 
 - `build_report(...)`: all rows, sorted so that two runs give identical output.
 
 **If asked to change…**
-- **the match rule** → `is_match` (line 189). Today: exact street AND (zip OR city+state), or a manual override.
-- what counts as a candidate → `is_candidate` (line 185)
+- **the match rule** → `is_match` (line 202). Today: exact street AND (zip OR city+state), or a manual override.
+- what counts as a candidate → `is_candidate` (line 198)
 - the near-miss street threshold → `STREET_FUZZY_MIN` (line 39)
 - the name lookalike / PO-box AMBIGUOUS threshold → `NAME_LOOKALIKE_MIN` (line 43)
-- **survivor order** → `SURVIVOR_RULES` (line 51). The order of the list is the priority. Lowest account_id breaks a full tie.
-- **SOP routing** (CHOW vs REPARENT) → `sop_path` (line 218)
-- which diffs count → `field_diffs` (line 225)
-- **re-run skip** (CHOW'd / duplicate accounts ignored) → `is_historical` in `prepare_accounts` (line 90) and `live_pool` (line 150)
+- **survivor order** → `SURVIVOR_RULES` (line 63). The order of the list is the priority. Each rule scores higher-is-better (True/False count as 1/0). Lowest account_id breaks a full tie.
+- **acquired-parent tiebreak** (Harborview 2 > Cedar Trail 1 > others 0, cites /about) → `ACQUIRED_PARENT_PRIORITY` (line 52), with its evidence wording in `ACQUIRED_PARENT_LABEL` (line 56)
+- **SOP routing** (CHOW vs REPARENT) → `sop_path` (line 231)
+- which diffs count → `field_diffs` (line 238)
+- **re-run skip** (CHOW'd / duplicate accounts ignored) → `is_historical` in `prepare_accounts` (line 103) and `live_pool` (line 163)
 - which parents are in scope for NOT_ON_SITE → `IN_SCOPE_PARENT_IDS` (line 35)
 
 ## 7. `src/report.py`
@@ -115,29 +116,31 @@ A deterministic CRM health report: nine small checks, each returning failing ids
 
 ## 9. `src/store.py`
 
-SQLite at `data/decisions.db` (gitignored) with three tables: proposals, decisions, match_overrides. The queue is "proposals with no decision". A rejected proposal keeps its id, so it stays rejected until the data changes.
+SQLite at `data/decisions.db` (gitignored) with four tables: proposals, decisions, attempts, match_overrides. The queue is "proposals with no decision". A rejected proposal keeps its id, so it stays rejected until the data changes.
 
 - `upsert_proposals(list)`: inserts new ones, bumps `last_seen` on known ones, returns the NEW ids.
-- `pending(ids)`: the review queue.
-- `decide(id, 'approved'|'rejected', reviewer)`, `record_result(id, result, error)`.
+- `pending(ids)`: the review queue for given ids. `pending_latest()`: the queue for the latest pipeline run; this is what the app shows.
+- `decide(id, 'approved'|'rejected', reviewer, reason)`, `record_result(id, result, error)`.
+- `record_attempt(...)`, `last_attempt(id)`: every Approve click. A failed or stale one is recorded here but not as a decision, so the card stays in the queue.
 - `save_override(slug, account_id)`, `get_overrides()`.
 
 ## 10. `src/proposals.py`
 
 Turns report rows into proposals: the exact API calls, the before/after values, the evidence and the note. One small function per type, plus a router that decides which types a row gets.
 
-- `proposals_for_row(...)` (line 288): **the router.** Classification → proposal types.
-- `fixes_for_matched_account(...)` (line 278): **SOP routing** for a matched account: CHOW, else REPARENT, else FIELD_FIX, plus PHONE_FIX when allowed.
+- `proposals_for_row(...)` (line 296): **the router.** Classification → proposal types.
+- `fixes_for_matched_account(...)` (line 286): **SOP routing** for a matched account: CHOW, else REPARENT, else FIELD_FIX, plus PHONE_FIX when allowed.
 - `chow`, `link_chow`, `reparent`, `field_fix`, `mark_duplicate`, `create_new`, `needs_review`, `confirm_match`, `ambiguous`, `phone_fix`: one per type.
 - `format_note(changes, source, reason)` (line 70): **the one note format.** `[<date> bellhaven-sync] field: old -> new; … Source: url. Reason: sentence.`
 - `proposal_id(type, target, after)` (line 59): **the stable id.** A hash of type + target + sorted after-values. The note wording is not part of it.
 
 **If asked to change…**
-- **the phone rule** → `phone_fix` (line 256). Who never gets one: the CHOW branch in `fixes_for_matched_account` and the loser loop in `proposals_for_row`. The area codes are in `AREA_CODES` (line 40).
+- **the phone rule** → `phone_fix` (line 264). Who never gets one: the CHOW branch in `fixes_for_matched_account` and the loser loop in `proposals_for_row`. The area codes are in `AREA_CODES` (line 40).
 - queue order (phone last) → `TYPE_ORDER` (line 34)
 - what a new account looks like (CHOW / CREATE_NEW) → `new_account_body` (line 125)
 - when a duplicate loser becomes AMBIGUOUS instead → the loser loop in `proposals_for_row`
 - LINK_CHOW vs NEEDS_REVIEW for not-on-site accounts → the `NOT_ON_SITE` branch in `proposals_for_row`
+- what LINK_CHOW writes (old account: only `chow_current_account`; current account: a note-only PATCH naming its predecessor) → `link_chow` (line 182)
 - the note format → `format_note` (line 70)
 - **the proposal_id** → `proposal_id` (line 59)
 
@@ -145,7 +148,7 @@ Turns report rows into proposals: the exact API calls, the before/after values, 
 
 Applies one proposal: stale check → operations in order → verify → record. In dry-run it only prints/returns the requests.
 
-- `apply(proposal, client, dry_run=True, store=None)` (line 66): the whole flow.
+- `apply(proposal, client, dry_run=True, store=None)` (line 68): the whole flow. On success `result['verified']` holds the values read back.
 - `check_before(...)` (line 38): re-GETs targets. If any "before" value changed, the status is `stale` and nothing is written.
 - `verify_after(...)` (line 50): re-GETs and confirms every "after" value. This includes `parent_name`, and that our note line is at the end of the note.
 - `append_note` (line 28): existing note + newline + new line. Never overwrites.
@@ -163,11 +166,31 @@ One command: `python -m src.pipeline` (add `--offline` to skip pull and scrape).
 
 `python -m src.dry_run` runs every current proposal through `apply(dry_run=True)` with a client whose writes are disabled. It writes `data/DRY_RUN.md`, grouped by type.
 
-## 14. Tests (`tests/`)
+## 14. `app.py` (Streamlit review app)
+
+The review screen: `streamlit run app.py`. It shows the latest run's pending proposals as cards, and it is the **only** place that writes to the CRM: the Approve button.
+
+- `main()`: caption, sidebar, then two tabs: Pending (filterable by type) and Decided.
+- `sidebar(pending)`: pending count per type, reviewer name, **Run pipeline** (read-only), **Run health checks** (live GET, fail count per check).
+- `card(p, ...)`: one proposal. Type badge, account and website link, before → after table (changed fields only), SOP explanation, evidence, flags, the exact note line, raw requests, the last failed attempt, and the Approve / Reject buttons.
+- `approve(p, reviewer)`: builds `CRMClient(allow_writes=True)` for this one call, then runs `executor.apply(dry_run=False)`. Only status `applied` is saved as an approved decision. Stale, failed or verify_failed are saved as attempts and the card stays with the error.
+- `reject(p, reviewer, reason)`: saves a rejected decision with the optional reason.
+- `decided_tab()`: all decisions (time, reviewer, decision, reason, applied result, error) plus all approve attempts.
+
+**If asked to change…**
+- which flags get a yellow warning → `FLAG_WORDS` (top of file)
+- the SOP one-liner → `sop_explanation`
+- what counts as success on Approve → `approve`
+
+## 15. Schedule (`deploy/crontab.txt`, `.github/workflows/daily.yml`)
+
+The cron line runs `python -m src.pipeline` daily at 6:00 AM local and logs to `logs/pipeline.log`. The GitHub workflow does the same on a UTC cron with `BH_TOKEN` from repo secrets, runs the dry run, and uploads `DRY_RUN.md` and the match report. Both only generate proposals. `decisions.db` is local, so in production it would be a shared database.
+
+## 16. Tests (`tests/`)
 
 - `helpers.py`: `FakeClient` (an in-memory CRM that records every call) and `proposals_for(records)`.
 - `test_normalize.py`: street equivalences, units, PO box, fallback, name rules.
 - `test_sop.py`: the four `sop_path` cases.
 - `test_determinism.py`: two report runs are byte-identical.
-- `test_proposals.py`: CHOW order and the old-account body, LINK_CHOW body, REPARENT paths, MARK_DUPLICATE, loser → AMBIGUOUS, phone rules, note format, append-only notes, stable ids, dry run writes nothing, stale check.
+- `test_proposals.py`: CHOW order and the old-account body, LINK_CHOW (old account body + note-only PATCH on the current one), Kettering survivor by acquired-parent priority, REPARENT paths, MARK_DUPLICATE, loser → AMBIGUOUS, phone rules, note format, append-only notes, stable ids, dry run writes nothing, stale check.
 - `test_store.py`: apply everything to the fake CRM, then regenerate → 0 new proposals. A rejected proposal is not re-queued.

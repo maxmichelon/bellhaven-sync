@@ -10,11 +10,15 @@ from tests.helpers import FakeClient, edit, proposals_for, saved_accounts
 MARIETTA = "001A34WFSUYHCRBLFT"     # Cedar Trail, revenue 51,250 / AR 3,800 -> CHOW
 SANDUSKY = "001SXSF4ELF0Z2LGDM"     # Bellhaven, not on site, revenue + AR, Millstone at same address
 PORT_CLINTON_LOSER = "001JD2MWRA74LTSN24"
+MILLSTONE_SANDUSKY = "0017JP8Z1UQ763BVK3"
+KETTERING_CARE_CENTRE = "001WR41PYNWXCAE2X4"     # Harborview
+KETTERING_SENIOR_CAMPUS = "001B7XZAA3AFALS9GP"   # Cedar Trail
+KETTERING_NURSING = "0016KTS1UAWBRXS09J"         # no parent
 
 NOTE_PATTERN = re.compile(
     r"^\[\d{4}-\d{2}-\d{2} bellhaven-sync\] "      # [date bellhaven-sync]
     r"[a-z_]+: .+? -> .+?(; [a-z_]+: .+? -> .+?)*"  # field: old -> new; field: old -> new
-    r"\. Source: (https?://\S+)\. Reason: .+\.$"     # . Source: url. Reason: sentence.
+    r"\. Source: (.+?)\. Reason: .+\.$"              # . Source: <source>. Reason: sentence.
 )
 
 
@@ -46,12 +50,19 @@ def test_chow_posts_first_then_patches_only_chow_current_account(records, propos
     assert client.accounts[MARIETTA]["parent_id"] != BELLHAVEN_PARENT_ID  # old account keeps its parent
 
 
-def test_link_chow_patches_only_chow_current_account(records, proposals):
-    p = next(p for p in of_type(proposals, "LINK_CHOW") if p["targets"] == [SANDUSKY])
+def test_link_chow_old_account_gets_only_chow_link_and_current_gets_note(records, proposals):
+    p = next(p for p in of_type(proposals, "LINK_CHOW") if p["targets"][0] == SANDUSKY)
     client = FakeClient(records)
-    result = apply(p, client, dry_run=False, verbose=False)
+    result = apply(p, client, dry_run=False, today="2026-12-14", verbose=False)
     assert result["status"] == "applied", result["problems"]
-    assert client.writes() == [("PATCH", f"/accounts/{SANDUSKY}", {"chow_current_account": "0017JP8Z1UQ763BVK3"})]
+    old_patch, current_patch = client.writes()
+    assert old_patch == ("PATCH", f"/accounts/{SANDUSKY}", {"chow_current_account": MILLSTONE_SANDUSKY})
+    assert current_patch[1] == f"/accounts/{MILLSTONE_SANDUSKY}"
+    assert set(current_patch[2]) == {"note"}  # note-only PATCH on the current account
+    assert current_patch[2]["note"].startswith(
+        f"[2026-12-14 bellhaven-sync] chow_predecessor: (empty) -> {SANDUSKY} (Bellhaven of Sandusky). "
+        "Source: CRM, same address")
+    assert "revenue 130,000, AR 5,200" in current_patch[2]["note"]
 
 
 @pytest.mark.parametrize("revenue, ar", [(100, 0), (0, 50), (None, None)])
@@ -111,11 +122,13 @@ def test_every_note_matches_standard_format_and_cites_source(proposals):
         filled = p["note"].replace("<date>", "2026-12-14")
         match = NOTE_PATTERN.match(filled)
         assert match, filled
-        url = match.group(2)
-        if p["website_slug"]:
-            assert url.endswith("/communities/" + p["website_slug"])
+        source = match.group(2)
+        if p["type"] == "LINK_CHOW":
+            assert source.startswith("CRM, same address as ")  # evidence is in the CRM, not on the site
+        elif p["website_slug"]:
+            assert source.endswith("/communities/" + p["website_slug"])
         else:
-            assert url == DIRECTORY_URL
+            assert source == DIRECTORY_URL
 
 
 def test_notes_are_appended_never_overwritten(records, proposals):
@@ -149,3 +162,19 @@ def test_stale_proposal_is_not_written(records, proposals):
     result = apply(p, client, dry_run=False, verbose=False)
     assert result["status"] == "stale"
     assert client.writes() == []
+
+
+def test_kettering_survivor_is_chosen_by_acquired_parent_priority(proposals):
+    expected_rule = "survivor chosen by: acquired parent priority (Harborview, full acquisition per /about)"
+    kettering = [p for p in proposals if p["website_slug"] == "bellhaven-of-kettering"]
+
+    reparent = next(p for p in kettering if p["type"] == "REPARENT")
+    assert reparent["targets"] == [KETTERING_CARE_CENTRE]
+    assert reparent["operations"][0]["body"] == {"parent_id": BELLHAVEN_PARENT_ID, "name": "Bellhaven of Kettering"}
+    assert expected_rule in reparent["evidence"]
+
+    duplicates = {p["targets"][0]: p["operations"][0]["body"] for p in kettering if p["type"] == "MARK_DUPLICATE"}
+    assert duplicates == {
+        KETTERING_NURSING: {"duplicate_of_account": KETTERING_CARE_CENTRE, "status": "Inactive"},
+        KETTERING_SENIOR_CAMPUS: {"duplicate_of_account": KETTERING_CARE_CENTRE, "status": "Inactive"},
+    }

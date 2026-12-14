@@ -48,19 +48,21 @@ def check_before(proposal, client):
 
 
 def verify_after(proposal, client, new_ids, notes_written):
-    problems = []
+    """Return (problems, verified) where verified = {account_id: {field: value read back}}."""
+    problems, verified = [], {}
     for key, fields in proposal["after"].items():
         if key in ("match_override", "review"):  # not CRM fields
             continue
         aid = new_ids.get(key, key)
         acct = client.get(f"/accounts/{aid}")
+        verified[aid] = {field: acct.get(field) for field in fields}
         for field, expected in fields.items():
             expected = resolve(expected, new_ids)
             if as_text(acct.get(field)) != as_text(expected):
                 problems.append(f"{aid}.{field} is '{as_text(acct.get(field))}', expected '{as_text(expected)}'")
         if aid in notes_written and not as_text(acct.get("note")).endswith(notes_written[aid]):
             problems.append(f"{aid}.note does not end with the note we appended")
-    return problems
+    return problems, verified
 
 
 def apply(proposal, client, dry_run=True, store=None, today=None, verbose=True):
@@ -118,8 +120,8 @@ def apply(proposal, client, dry_run=True, store=None, today=None, verbose=True):
         store.save_override(o["website_slug"], o["account_id"])
 
     # 4. Verify
-    problems = verify_after(proposal, client, new_ids, notes_written)
-    result.update(status="verify_failed" if problems else "applied", problems=problems)
+    problems, verified = verify_after(proposal, client, new_ids, notes_written)
+    result.update(status="verify_failed" if problems else "applied", problems=problems, verified=verified)
     return _finish(result, store, dry_run, verbose)
 
 

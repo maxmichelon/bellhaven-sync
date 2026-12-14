@@ -111,13 +111,14 @@ PATCH https://analyst-assessment-production.up.railway.app/api/v1/accounts/001U6
 
 ## LINK_CHOW (1)
 
-### p_0a56d568cfb6 · 001SXSF4ELF0Z2LGDM
+### p_473c048cfaf2 · 001SXSF4ELF0Z2LGDM, 0017JP8Z1UQ763BVK3
 
 Status: **dry_run** · sop_path: CHOW
 
 **Before → after**
 
 - `001SXSF4ELF0Z2LGDM.chow_current_account`: `(empty)` → `0017JP8Z1UQ763BVK3`
+- `0017JP8Z1UQ763BVK3.parent_id`: `001YRHHXQ5HJ0TCL2U` → `(unchanged)`
 
 **Requests**
 
@@ -126,38 +127,18 @@ PATCH https://analyst-assessment-production.up.railway.app/api/v1/accounts/001SX
 {
   "chow_current_account": "0017JP8Z1UQ763BVK3"
 }
+
+PATCH https://analyst-assessment-production.up.railway.app/api/v1/accounts/0017JP8Z1UQ763BVK3
+{
+  "note": "[2026-12-14 bellhaven-sync] chow_predecessor: (empty) -> 001SXSF4ELF0Z2LGDM (Bellhaven of Sandusky). Source: CRM, same address as 001SXSF4ELF0Z2LGDM: 2715 Columbus Ave, Sandusky OH 44870. Reason: Old account preserved for billing (revenue 130,000, AR 5,200)."
+}
 ```
 
-**Note:** (none)
+**Note:** [<date> bellhaven-sync] chow_predecessor: (empty) -> 001SXSF4ELF0Z2LGDM (Bellhaven of Sandusky). Source: CRM, same address as 001SXSF4ELF0Z2LGDM: 2715 Columbus Ave, Sandusky OH 44870. Reason: Old account preserved for billing (revenue 130,000, AR 5,200).
 
 **Evidence:** 001SXSF4ELF0Z2LGDM 'Bellhaven of Sandusky' (Bellhaven Senior Living (Parent Account)) has revenue 130,000 and AR 5,200, is not on the Bellhaven website, and 0017JP8Z1UQ763BVK3 'Millstone Care of Sandusky' (Millstone Health Partners (Parent Account)) is live at the same address 2715 Columbus Ave 44870
 
 ## REPARENT (4)
-
-### p_8dd847b27ce8 · 0016KTS1UAWBRXS09J · bellhaven-of-kettering
-
-Status: **dry_run** · sop_path: REPARENT
-
-**Before → after**
-
-- `0016KTS1UAWBRXS09J.parent_id`: `(empty)` → `0015QAPLGS3FVYEEEM`
-- `0016KTS1UAWBRXS09J.name`: `Kettering Nursing & Rehabilitation` → `Bellhaven of Kettering`
-- `0016KTS1UAWBRXS09J.parent_name`: `(not checked)` → `Bellhaven Senior Living (Parent Account)`
-
-**Requests**
-
-```
-PATCH https://analyst-assessment-production.up.railway.app/api/v1/accounts/0016KTS1UAWBRXS09J
-{
-  "name": "Bellhaven of Kettering",
-  "note": "[2026-12-14 bellhaven-sync] parent_id: (empty) -> 0015QAPLGS3FVYEEEM (Bellhaven Senior Living (Parent Account)); name: Kettering Nursing & Rehabilitation -> Bellhaven of Kettering. Source: https://analyst-assessment-production.up.railway.app/communities/bellhaven-of-kettering. Reason: Previously independent (no parent); listed in the Bellhaven website directory as 'Bellhaven of Kettering' at 3313 Wilmington Pike, Kettering, OH 45429.",
-  "parent_id": "0015QAPLGS3FVYEEEM"
-}
-```
-
-**Note:** [<date> bellhaven-sync] parent_id: (empty) -> 0015QAPLGS3FVYEEEM (Bellhaven Senior Living (Parent Account)); name: Kettering Nursing & Rehabilitation -> Bellhaven of Kettering. Source: https://analyst-assessment-production.up.railway.app/communities/bellhaven-of-kettering. Reason: Previously independent (no parent); listed in the Bellhaven website directory as 'Bellhaven of Kettering' at 3313 Wilmington Pike, Kettering, OH 45429.
-
-**Evidence:** 0016KTS1UAWBRXS09J: street=exact zip=Y city_state=Y name_sim=58 phone=N ; 001B7XZAA3AFALS9GP: street=exact zip=Y city_state=Y name_sim=62 phone=N ; 001WR41PYNWXCAE2X4: street=exact zip=Y city_state=Y name_sim=60 phone=N ; survivor chosen by: lowest account_id ; revenue 0, AR 0
 
 ### p_c44da147f812 · 001H1JMVZWP46D5VUF · bellhaven-of-zanesville
 
@@ -229,6 +210,31 @@ PATCH https://analyst-assessment-production.up.railway.app/api/v1/accounts/001UK
 **Note:** [<date> bellhaven-sync] parent_id: (empty) -> 0015QAPLGS3FVYEEEM (Bellhaven Senior Living (Parent Account)). Source: https://analyst-assessment-production.up.railway.app/communities/bellhaven-meadows-of-findlay. Reason: Previously independent (no parent); listed in the Bellhaven homepage 'New this year' notice as 'Bellhaven Meadows of Findlay' at 1800 N Blanchard St, Findlay, OH 45840.
 
 **Evidence:** 001UKEFGADQ8YCZ4YM: street=exact zip=Y city_state=Y name_sim=100 phone=N ; revenue 22,000, AR 0
+
+### p_d928f6760c58 · 001WR41PYNWXCAE2X4 · bellhaven-of-kettering
+
+Status: **dry_run** · sop_path: REPARENT
+
+**Before → after**
+
+- `001WR41PYNWXCAE2X4.parent_id`: `001FJZYHR7MLFMNPLL` → `0015QAPLGS3FVYEEEM`
+- `001WR41PYNWXCAE2X4.name`: `Kettering Care Centre` → `Bellhaven of Kettering`
+- `001WR41PYNWXCAE2X4.parent_name`: `(not checked)` → `Bellhaven Senior Living (Parent Account)`
+
+**Requests**
+
+```
+PATCH https://analyst-assessment-production.up.railway.app/api/v1/accounts/001WR41PYNWXCAE2X4
+{
+  "name": "Bellhaven of Kettering",
+  "note": "[2026-12-14 bellhaven-sync] parent_id: 001FJZYHR7MLFMNPLL (Harborview Care Group (Parent Account)) -> 0015QAPLGS3FVYEEEM (Bellhaven Senior Living (Parent Account)); name: Kettering Care Centre -> Bellhaven of Kettering. Source: https://analyst-assessment-production.up.railway.app/communities/bellhaven-of-kettering. Reason: Previously under Harborview Care Group (Parent Account); listed in the Bellhaven website directory as 'Bellhaven of Kettering' at 3313 Wilmington Pike, Kettering, OH 45429.",
+  "parent_id": "0015QAPLGS3FVYEEEM"
+}
+```
+
+**Note:** [<date> bellhaven-sync] parent_id: 001FJZYHR7MLFMNPLL (Harborview Care Group (Parent Account)) -> 0015QAPLGS3FVYEEEM (Bellhaven Senior Living (Parent Account)); name: Kettering Care Centre -> Bellhaven of Kettering. Source: https://analyst-assessment-production.up.railway.app/communities/bellhaven-of-kettering. Reason: Previously under Harborview Care Group (Parent Account); listed in the Bellhaven website directory as 'Bellhaven of Kettering' at 3313 Wilmington Pike, Kettering, OH 45429.
+
+**Evidence:** 0016KTS1UAWBRXS09J: street=exact zip=Y city_state=Y name_sim=58 phone=N ; 001B7XZAA3AFALS9GP: street=exact zip=Y city_state=Y name_sim=62 phone=N ; 001WR41PYNWXCAE2X4: street=exact zip=Y city_state=Y name_sim=60 phone=N ; survivor chosen by: acquired parent priority (Harborview, full acquisition per /about) ; revenue 0, AR 0
 
 ## FIELD_FIX (5)
 
@@ -392,13 +398,37 @@ PATCH https://analyst-assessment-production.up.railway.app/api/v1/accounts/00159
 
 **Evidence:** 0011AB44D05WLA9HTX: street=exact zip=Y city_state=Y name_sim=60 phone=N ; 00159PL81N38KM4FHM: street=exact zip=Y city_state=Y name_sim=70 phone=N ; 001U1750VLVJAGG1S5: street=exact zip=Y city_state=Y name_sim=100 phone=N ; survivor chosen by: already under Bellhaven parent ; loser revenue 0, AR 0
 
-### p_b71bd1b0b86d · 001B7XZAA3AFALS9GP · bellhaven-of-kettering
+### p_3fa2b97ef537 · 0016KTS1UAWBRXS09J · bellhaven-of-kettering
 
 Status: **dry_run**
 
 **Before → after**
 
-- `001B7XZAA3AFALS9GP.duplicate_of_account`: `(empty)` → `0016KTS1UAWBRXS09J`
+- `0016KTS1UAWBRXS09J.duplicate_of_account`: `(empty)` → `001WR41PYNWXCAE2X4`
+- `0016KTS1UAWBRXS09J.status`: `Active` → `Inactive`
+
+**Requests**
+
+```
+PATCH https://analyst-assessment-production.up.railway.app/api/v1/accounts/0016KTS1UAWBRXS09J
+{
+  "duplicate_of_account": "001WR41PYNWXCAE2X4",
+  "note": "[2026-12-14 bellhaven-sync] duplicate_of_account: (empty) -> 001WR41PYNWXCAE2X4; status: Active -> Inactive. Source: https://analyst-assessment-production.up.railway.app/communities/bellhaven-of-kettering. Reason: Same address as 001WR41PYNWXCAE2X4 ('Kettering Care Centre'), kept as the record for 'Bellhaven of Kettering' (survivor chosen by: acquired parent priority (Harborview, full acquisition per /about)); this account was under no parent and named 'Kettering Nursing & Rehabilitation'.",
+  "status": "Inactive"
+}
+```
+
+**Note:** [<date> bellhaven-sync] duplicate_of_account: (empty) -> 001WR41PYNWXCAE2X4; status: Active -> Inactive. Source: https://analyst-assessment-production.up.railway.app/communities/bellhaven-of-kettering. Reason: Same address as 001WR41PYNWXCAE2X4 ('Kettering Care Centre'), kept as the record for 'Bellhaven of Kettering' (survivor chosen by: acquired parent priority (Harborview, full acquisition per /about)); this account was under no parent and named 'Kettering Nursing & Rehabilitation'.
+
+**Evidence:** 0016KTS1UAWBRXS09J: street=exact zip=Y city_state=Y name_sim=58 phone=N ; 001B7XZAA3AFALS9GP: street=exact zip=Y city_state=Y name_sim=62 phone=N ; 001WR41PYNWXCAE2X4: street=exact zip=Y city_state=Y name_sim=60 phone=N ; survivor chosen by: acquired parent priority (Harborview, full acquisition per /about) ; loser revenue 0, AR 0
+
+### p_3e351a77387f · 001B7XZAA3AFALS9GP · bellhaven-of-kettering
+
+Status: **dry_run**
+
+**Before → after**
+
+- `001B7XZAA3AFALS9GP.duplicate_of_account`: `(empty)` → `001WR41PYNWXCAE2X4`
 - `001B7XZAA3AFALS9GP.status`: `Active` → `Inactive`
 
 **Requests**
@@ -406,15 +436,15 @@ Status: **dry_run**
 ```
 PATCH https://analyst-assessment-production.up.railway.app/api/v1/accounts/001B7XZAA3AFALS9GP
 {
-  "duplicate_of_account": "0016KTS1UAWBRXS09J",
-  "note": "[2026-12-14 bellhaven-sync] duplicate_of_account: (empty) -> 0016KTS1UAWBRXS09J; status: Active -> Inactive. Source: https://analyst-assessment-production.up.railway.app/communities/bellhaven-of-kettering. Reason: Same address as 0016KTS1UAWBRXS09J ('Kettering Nursing & Rehabilitation'), kept as the record for 'Bellhaven of Kettering' (survivor chosen by: lowest account_id); this account was under Cedar Trail Communities (Parent Account) and named 'Kettering Senior Campus'.",
+  "duplicate_of_account": "001WR41PYNWXCAE2X4",
+  "note": "[2026-12-14 bellhaven-sync] duplicate_of_account: (empty) -> 001WR41PYNWXCAE2X4; status: Active -> Inactive. Source: https://analyst-assessment-production.up.railway.app/communities/bellhaven-of-kettering. Reason: Same address as 001WR41PYNWXCAE2X4 ('Kettering Care Centre'), kept as the record for 'Bellhaven of Kettering' (survivor chosen by: acquired parent priority (Harborview, full acquisition per /about)); this account was under Cedar Trail Communities (Parent Account) and named 'Kettering Senior Campus'.",
   "status": "Inactive"
 }
 ```
 
-**Note:** [<date> bellhaven-sync] duplicate_of_account: (empty) -> 0016KTS1UAWBRXS09J; status: Active -> Inactive. Source: https://analyst-assessment-production.up.railway.app/communities/bellhaven-of-kettering. Reason: Same address as 0016KTS1UAWBRXS09J ('Kettering Nursing & Rehabilitation'), kept as the record for 'Bellhaven of Kettering' (survivor chosen by: lowest account_id); this account was under Cedar Trail Communities (Parent Account) and named 'Kettering Senior Campus'.
+**Note:** [<date> bellhaven-sync] duplicate_of_account: (empty) -> 001WR41PYNWXCAE2X4; status: Active -> Inactive. Source: https://analyst-assessment-production.up.railway.app/communities/bellhaven-of-kettering. Reason: Same address as 001WR41PYNWXCAE2X4 ('Kettering Care Centre'), kept as the record for 'Bellhaven of Kettering' (survivor chosen by: acquired parent priority (Harborview, full acquisition per /about)); this account was under Cedar Trail Communities (Parent Account) and named 'Kettering Senior Campus'.
 
-**Evidence:** 0016KTS1UAWBRXS09J: street=exact zip=Y city_state=Y name_sim=58 phone=N ; 001B7XZAA3AFALS9GP: street=exact zip=Y city_state=Y name_sim=62 phone=N ; 001WR41PYNWXCAE2X4: street=exact zip=Y city_state=Y name_sim=60 phone=N ; survivor chosen by: lowest account_id ; loser revenue 0, AR 0
+**Evidence:** 0016KTS1UAWBRXS09J: street=exact zip=Y city_state=Y name_sim=58 phone=N ; 001B7XZAA3AFALS9GP: street=exact zip=Y city_state=Y name_sim=62 phone=N ; 001WR41PYNWXCAE2X4: street=exact zip=Y city_state=Y name_sim=60 phone=N ; survivor chosen by: acquired parent priority (Harborview, full acquisition per /about) ; loser revenue 0, AR 0
 
 ### p_6488d825be6b · 001BLYF02K97SZLZHH · bellhaven-shores-of-erie
 
@@ -487,30 +517,6 @@ PATCH https://analyst-assessment-production.up.railway.app/api/v1/accounts/001QU
 **Note:** [<date> bellhaven-sync] duplicate_of_account: (empty) -> 001EGU7BMJ942ZTRE6; status: Active -> Inactive. Source: https://analyst-assessment-production.up.railway.app/communities/bellhaven-of-owosso. Reason: Same address as 001EGU7BMJ942ZTRE6 ('Bellhaven of Owosso'), kept as the record for 'Bellhaven of Owosso' (survivor chosen by: administrator contact match); this account was under Bellhaven Senior Living (Parent Account) and named 'Bellhaven of Owosso'.
 
 **Evidence:** 001EGU7BMJ942ZTRE6: street=exact zip=Y city_state=Y name_sim=100 phone=Y ; 001QU150PM4Z15UA71: street=exact zip=Y city_state=Y name_sim=100 phone=N ; survivor chosen by: administrator contact match ; loser revenue 0, AR 0
-
-### p_5ef7f299312a · 001WR41PYNWXCAE2X4 · bellhaven-of-kettering
-
-Status: **dry_run**
-
-**Before → after**
-
-- `001WR41PYNWXCAE2X4.duplicate_of_account`: `(empty)` → `0016KTS1UAWBRXS09J`
-- `001WR41PYNWXCAE2X4.status`: `Active` → `Inactive`
-
-**Requests**
-
-```
-PATCH https://analyst-assessment-production.up.railway.app/api/v1/accounts/001WR41PYNWXCAE2X4
-{
-  "duplicate_of_account": "0016KTS1UAWBRXS09J",
-  "note": "[2026-12-14 bellhaven-sync] duplicate_of_account: (empty) -> 0016KTS1UAWBRXS09J; status: Active -> Inactive. Source: https://analyst-assessment-production.up.railway.app/communities/bellhaven-of-kettering. Reason: Same address as 0016KTS1UAWBRXS09J ('Kettering Nursing & Rehabilitation'), kept as the record for 'Bellhaven of Kettering' (survivor chosen by: lowest account_id); this account was under Harborview Care Group (Parent Account) and named 'Kettering Care Centre'.",
-  "status": "Inactive"
-}
-```
-
-**Note:** [<date> bellhaven-sync] duplicate_of_account: (empty) -> 0016KTS1UAWBRXS09J; status: Active -> Inactive. Source: https://analyst-assessment-production.up.railway.app/communities/bellhaven-of-kettering. Reason: Same address as 0016KTS1UAWBRXS09J ('Kettering Nursing & Rehabilitation'), kept as the record for 'Bellhaven of Kettering' (survivor chosen by: lowest account_id); this account was under Harborview Care Group (Parent Account) and named 'Kettering Care Centre'.
-
-**Evidence:** 0016KTS1UAWBRXS09J: street=exact zip=Y city_state=Y name_sim=58 phone=N ; 001B7XZAA3AFALS9GP: street=exact zip=Y city_state=Y name_sim=62 phone=N ; 001WR41PYNWXCAE2X4: street=exact zip=Y city_state=Y name_sim=60 phone=N ; survivor chosen by: lowest account_id ; loser revenue 0, AR 0
 
 ## CREATE_NEW (4)
 
@@ -787,28 +793,6 @@ PATCH https://analyst-assessment-production.up.railway.app/api/v1/accounts/0015L
 
 **Evidence:** CRM (330) 314-3109 vs website (517) 847-7948 ; area_code_state_mismatch (website area code 517 is MI, facility is in OH)
 
-### p_ee55e06a2c05 · 0016KTS1UAWBRXS09J · bellhaven-of-kettering
-
-Status: **dry_run**
-
-**Before → after**
-
-- `0016KTS1UAWBRXS09J.phone`: `(216) 345-3441` → `(231) 269-5449`
-
-**Requests**
-
-```
-PATCH https://analyst-assessment-production.up.railway.app/api/v1/accounts/0016KTS1UAWBRXS09J
-{
-  "note": "[2026-12-14 bellhaven-sync] phone: (216) 345-3441 -> (231) 269-5449. Source: https://analyst-assessment-production.up.railway.app/communities/bellhaven-of-kettering. Reason: The Bellhaven website directory lists a different phone number for this facility.",
-  "phone": "(231) 269-5449"
-}
-```
-
-**Note:** [<date> bellhaven-sync] phone: (216) 345-3441 -> (231) 269-5449. Source: https://analyst-assessment-production.up.railway.app/communities/bellhaven-of-kettering. Reason: The Bellhaven website directory lists a different phone number for this facility.
-
-**Evidence:** CRM (216) 345-3441 vs website (231) 269-5449 ; area_code_state_mismatch (website area code 231 is MI, facility is in OH)
-
 ### p_739e08c04a0e · 0017MN2JYAJBDS8WQZ · bellhaven-willow-creek
 
 Status: **dry_run**
@@ -1072,3 +1056,25 @@ PATCH https://analyst-assessment-production.up.railway.app/api/v1/accounts/001UK
 **Note:** [<date> bellhaven-sync] phone: (330) 975-2492 -> (231) 533-2969. Source: https://analyst-assessment-production.up.railway.app/communities/bellhaven-meadows-of-findlay. Reason: The Bellhaven homepage 'New this year' notice lists a different phone number for this facility.
 
 **Evidence:** CRM (330) 975-2492 vs website (231) 533-2969 ; area_code_state_mismatch (website area code 231 is MI, facility is in OH)
+
+### p_48eb584f104c · 001WR41PYNWXCAE2X4 · bellhaven-of-kettering
+
+Status: **dry_run**
+
+**Before → after**
+
+- `001WR41PYNWXCAE2X4.phone`: `(419) 600-2603` → `(231) 269-5449`
+
+**Requests**
+
+```
+PATCH https://analyst-assessment-production.up.railway.app/api/v1/accounts/001WR41PYNWXCAE2X4
+{
+  "note": "[2026-12-14 bellhaven-sync] phone: (419) 600-2603 -> (231) 269-5449. Source: https://analyst-assessment-production.up.railway.app/communities/bellhaven-of-kettering. Reason: The Bellhaven website directory lists a different phone number for this facility.",
+  "phone": "(231) 269-5449"
+}
+```
+
+**Note:** [<date> bellhaven-sync] phone: (419) 600-2603 -> (231) 269-5449. Source: https://analyst-assessment-production.up.railway.app/communities/bellhaven-of-kettering. Reason: The Bellhaven website directory lists a different phone number for this facility.
+
+**Evidence:** CRM (419) 600-2603 vs website (231) 269-5449 ; area_code_state_mismatch (website area code 231 is MI, facility is in OH)

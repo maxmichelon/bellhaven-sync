@@ -1,0 +1,5 @@
+# Bellhaven sync: run the pipeline every day at 6:00 AM local time.
+# It only GENERATES proposals (pull CRM with GET, scrape the site, match, store proposals).
+# Nothing is written to the CRM until a human clicks Approve in the review app (streamlit run app.py).
+# Install with: crontab deploy/crontab.txt   (edit the path first if the repo lives elsewhere)
+0 6 * * * cd /Users/madmax11/Projects/bellhaven-sync && .venv/bin/python -m src.pipeline >> logs/pipeline.log 2>&1

@@ -4,6 +4,8 @@ Tables
 - proposals:       every proposal the pipeline has ever produced (proposal_id PK, json, first_seen, last_seen)
 - decisions:       a human's approve/reject per proposal, plus what happened when it was applied
 - match_overrides: website slug -> account_id, saved when a human approves a CONFIRM_MATCH
+- attempts:        every Approve click and its result. A failed or stale attempt is recorded here
+                   but NOT in decisions, so the proposal stays in the queue with its error shown.
 
 How re-runs behave
 - Each pipeline run UPSERTS proposals: new ids are inserted, known ids just get last_seen bumped.
@@ -33,6 +35,16 @@ CREATE TABLE IF NOT EXISTS decisions (
     reviewer    TEXT,
     applied_at  TEXT,
     result      TEXT,
+    error       TEXT,
+    reason      TEXT
+);
+CREATE TABLE IF NOT EXISTS attempts (
+    attempt_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+    proposal_id TEXT NOT NULL,
+    attempted_at TEXT NOT NULL,
+    reviewer    TEXT,
+    status      TEXT,
+    result      TEXT,
     error       TEXT
 );
 CREATE TABLE IF NOT EXISTS match_overrides (
@@ -50,8 +62,13 @@ def now():
 class Store:
     def __init__(self, path=DB_PATH):
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(str(path))
+        self.db = sqlite3.connect(str(path), check_same_thread=False)
         self.db.executescript(SCHEMA)
+        # Older databases (Phase 2) have no decisions.reason column: add it.
+        columns = [row[1] for row in self.db.execute("PRAGMA table_info(decisions)")]
+        if "reason" not in columns:
+            self.db.execute("ALTER TABLE decisions ADD COLUMN reason TEXT")
+            self.db.commit()
 
     # -- proposals ---------------------------------------------------------
     def upsert_proposals(self, proposals):
@@ -84,16 +101,51 @@ class Store:
             out = [p for p in out if p["proposal_id"] in set(proposal_ids)]
         return out
 
+    def pending_latest(self):
+        """The review queue for the latest pipeline run: proposals seen in that run with no decision.
+        Proposals from older runs that the latest run no longer produces (the data changed) are left out."""
+        latest = self.db.execute("SELECT MAX(last_seen) FROM proposals").fetchone()[0]
+        rows = self.db.execute(
+            "SELECT p.json FROM proposals p LEFT JOIN decisions d USING (proposal_id) "
+            "WHERE d.proposal_id IS NULL AND p.last_seen = ?", (latest,)
+        ).fetchall()
+        return [json.loads(r[0]) for r in rows]
+
     def decided_ids(self):
         return {row[0] for row in self.db.execute("SELECT proposal_id FROM decisions")}
 
     # -- decisions ---------------------------------------------------------
-    def decide(self, proposal_id, decision, reviewer=""):
+    def decide(self, proposal_id, decision, reviewer="", reason=""):
         self.db.execute(
-            "INSERT OR REPLACE INTO decisions (proposal_id, decision, decided_at, reviewer) VALUES (?, ?, ?, ?)",
-            (proposal_id, decision, now(), reviewer),
+            "INSERT OR REPLACE INTO decisions (proposal_id, decision, decided_at, reviewer, reason) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (proposal_id, decision, now(), reviewer, reason),
         )
         self.db.commit()
+
+    def record_attempt(self, proposal_id, reviewer, result, error=None):
+        self.db.execute(
+            "INSERT INTO attempts (proposal_id, attempted_at, reviewer, status, result, error) VALUES (?, ?, ?, ?, ?, ?)",
+            (proposal_id, now(), reviewer, result.get("status"), json.dumps(result, sort_keys=True), error),
+        )
+        self.db.commit()
+
+    def last_attempt(self, proposal_id):
+        row = self.db.execute(
+            "SELECT attempted_at, reviewer, status, result, error FROM attempts WHERE proposal_id = ? "
+            "ORDER BY attempt_id DESC LIMIT 1", (proposal_id,)
+        ).fetchone()
+        return dict(zip(["attempted_at", "reviewer", "status", "result", "error"], row)) if row else None
+
+    def all_decisions(self):
+        cols = ["proposal_id", "decision", "decided_at", "reviewer", "reason", "applied_at", "result", "error"]
+        rows = self.db.execute(f"SELECT {', '.join(cols)} FROM decisions ORDER BY decided_at DESC").fetchall()
+        return [dict(zip(cols, r)) for r in rows]
+
+    def all_attempts(self):
+        cols = ["attempted_at", "proposal_id", "reviewer", "status", "error"]
+        rows = self.db.execute(f"SELECT {', '.join(cols)} FROM attempts ORDER BY attempt_id DESC").fetchall()
+        return [dict(zip(cols, r)) for r in rows]
 
     def record_result(self, proposal_id, result, error=None):
         self.db.execute(
