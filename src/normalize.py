@@ -1,35 +1,14 @@
 """Turn messy text into comparable keys.
 
-Every function here is pure: same input, same output, no I/O.
+Streets are parsed with the usaddress library and each part is standardized with
+USPS Publication 28 dictionaries (src/usps_abbrev.py). Every function is pure:
+same input, same output, no I/O.
 """
 import re
 
-# One spelling per street word. Left side = any spelling we see, right side = the one we keep.
-STREET_WORDS = {
-    "street": "st", "st": "st",
-    "avenue": "ave", "ave": "ave", "av": "ave",
-    "road": "rd", "rd": "rd",
-    "lane": "ln", "ln": "ln",
-    "drive": "dr", "dr": "dr",
-    "pike": "pike", "pk": "pike", "pke": "pike",
-    "boulevard": "blvd", "blvd": "blvd",
-    "court": "ct", "ct": "ct",
-    "place": "pl", "pl": "pl",
-    "parkway": "pkwy", "pkwy": "pkwy",
-    "highway": "hwy", "hwy": "hwy",
-    "circle": "cir", "cir": "cir",
-    "north": "n", "n": "n",
-    "south": "s", "s": "s",
-    "east": "e", "e": "e",
-    "west": "w", "w": "w",
-    "northwest": "nw", "nw": "nw",
-    "northeast": "ne", "ne": "ne",
-    "southwest": "sw", "sw": "sw",
-    "southeast": "se", "se": "se",
-}
+import usaddress
 
-# Everything from a suite/unit marker to the end of the string is dropped.
-SUITE_PATTERN = re.compile(r"(\b(suite|ste|unit|apt|bldg|building)\b|#).*$")
+from src.usps_abbrev import DIRECTIONALS, SECONDARY_UNITS, SUFFIX_LOOKUP
 
 # Website care labels -> CRM care_type labels.
 CARE_MAP = {
@@ -37,6 +16,17 @@ CARE_MAP = {
     "Memory Support": "Memory Care",
     "Assisted Living": "Assisted Living",
 }
+
+# The street key is built from these usaddress parts, in this order. Units are left out on purpose.
+KEY_PARTS = [
+    "AddressNumber",
+    "StreetNamePreDirectional",
+    "StreetNamePreModifier",
+    "StreetNamePreType",
+    "StreetName",
+    "StreetNamePostType",
+    "StreetNamePostDirectional",
+]
 
 
 def _clean(text):
@@ -46,16 +36,64 @@ def _clean(text):
     return " ".join(text.split())
 
 
+def _standardize(label, value):
+    """Standardize one usaddress part with the Pub 28 dictionaries."""
+    value = _clean(value)
+    if label in ("StreetNamePreDirectional", "StreetNamePostDirectional"):
+        return DIRECTIONALS.get(value, value)
+    if label in ("StreetNamePostType", "StreetNamePreType"):
+        return SUFFIX_LOOKUP.get(value, value)
+    return value
+
+
+def _fallback_key(street):
+    """Old word-by-word approach, used only when usaddress can't parse the street."""
+    words = _clean(street).split()
+    # Drop a secondary unit and everything after it ("suite 200", "unit b").
+    for i, w in enumerate(words):
+        if w in SECONDARY_UNITS:
+            words = words[:i]
+            break
+    words = [DIRECTIONALS.get(w, w) for w in words]
+    if words:
+        words[-1] = SUFFIX_LOOKUP.get(words[-1], words[-1])
+    return " ".join(words)
+
+
+def parse_street(street):
+    """Return {'key': str, 'po_box': bool, 'fallback': bool}.
+
+    key      = number + predirectional + street name + suffix + postdirectional (lowercase, no units)
+    po_box   = True for a PO box; it is not a physical address, so the matcher treats it as "not comparable"
+    fallback = True when usaddress could not parse it and the word-by-word approach was used
+    """
+    street = str(street or "").strip()
+    if not street:
+        return {"key": "", "po_box": False, "fallback": False}
+    street = street.replace("#", " # ")  # lets usaddress see "#4" as a unit
+
+    try:
+        parts, address_type = usaddress.tag(street)
+    except usaddress.RepeatedLabelError:
+        return {"key": _fallback_key(street), "po_box": False, "fallback": True}
+
+    if address_type == "PO Box" or "USPSBoxType" in parts:
+        return {"key": "po box " + _clean(parts.get("USPSBoxID", "")), "po_box": True, "fallback": False}
+
+    if address_type != "Street Address" or "AddressNumber" not in parts or "StreetName" not in parts:
+        return {"key": _fallback_key(street), "po_box": False, "fallback": True}
+
+    pieces = [_standardize(label, parts[label]) for label in KEY_PARTS if label in parts]
+    return {"key": " ".join(p for p in pieces if p), "po_box": False, "fallback": False}
+
+
 def normalize_street(street):
     """'1120 West Main Street, Suite 4' -> '1120 w main st'"""
-    text = SUITE_PATTERN.sub("", str(street or "").lower())
-    words = _clean(text).split()
-    return " ".join(STREET_WORDS.get(w, w) for w in words)
+    return parse_street(street)["key"]
 
 
 def is_po_box(street):
-    """True for 'PO Box 517', 'P.O. Box 9', 'Post Office Box 1'. A PO box is not a physical address."""
-    return bool(re.match(r"^(p\s*o|post office)\s*box\b", _clean(street)))
+    return parse_street(street)["po_box"]
 
 
 def split_street(normalized_street):

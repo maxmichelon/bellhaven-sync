@@ -26,6 +26,33 @@ def get(path, params=None):
     return response.json()
 
 
+class CRMClient:
+    """The client the executor uses. Writes are OFF unless allow_writes=True is passed explicitly.
+
+    Phase 2 never turns writes on: the executor runs in dry-run and only calls get().
+    """
+
+    def __init__(self, allow_writes=False):
+        self.allow_writes = allow_writes
+
+    def get(self, path, params=None):
+        return get(path, params)
+
+    def _write(self, method, path, body):
+        if not self.allow_writes:
+            raise RuntimeError(f"Refusing {method} {path}: writes are disabled (allow_writes=False).")
+        response = requests.request(method, BASE_URL + path, headers=_headers(), json=body, timeout=30)
+        if response.status_code >= 400:
+            raise RuntimeError(f"{method} {path} -> HTTP {response.status_code}: {response.text}")
+        return response.json()
+
+    def post(self, path, body):
+        return self._write("POST", path, body)
+
+    def patch(self, path, body):
+        return self._write("PATCH", path, body)
+
+
 def get_all(path, page_size=100):
     """Page through a list endpoint until a page comes back empty or we reach the total.
 

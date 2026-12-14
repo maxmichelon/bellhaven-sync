@@ -2,14 +2,7 @@
 import re
 from pathlib import Path
 
-from src.match import (
-    CLASS_ORDER,
-    CONFIRMED,
-    NOT_ON_SITE,
-    inactive_matches,
-    load,
-    money,
-)
+from src.match import CLASS_ORDER, CONFIRMED, NOT_ON_SITE, money
 
 REPORT_MD = Path("data/MATCH_REPORT.md")
 
@@ -59,7 +52,7 @@ def focus_section(df, accounts):
         parts.append(f"### {key}")
         if len(site_rows):
             for _, r in site_rows.iterrows():
-                extra = f", survivor {r['survivor']}" if r["survivor"] else ""
+                extra = f", survivor {r['survivor']} (chosen by: {r['survivor_rule']})" if r["survivor"] else ""
                 sop = f", sop_path {r['sop_path']}" if r["sop_path"] else ""
                 diffs = f", diffs: {r['diffs']}" if r["diffs"] else ""
                 parts.append(f"Website: **{r['website_name']}**, {r['website_street']}, {r['website_city']} "
@@ -80,8 +73,7 @@ def focus_section(df, accounts):
     return "\n".join(parts)
 
 
-def write_markdown(df, path=REPORT_MD):
-    _, accounts = load()
+def write_markdown(df, website, accounts, matches, path=REPORT_MD):
     counts = df["classification"].value_counts().reindex(CLASS_ORDER, fill_value=0)
     open_rows = df[df["classification"] != CONFIRMED]
 
@@ -110,7 +102,8 @@ def write_markdown(df, path=REPORT_MD):
     md += ["## Places that need a close look", "", "Revenue and AR are shown for every account involved.", "",
            focus_section(df, accounts)]
 
-    inactive = inactive_matches()
+    names = dict(zip(website["source_url"], website["name"]))
+    inactive = [(names[url], a) for url, pairs in sorted(matches.items()) for a, _ in pairs if a["status"] == "Inactive"]
     md += ["## Inactive CRM accounts that match a website location", ""]
     md += [f"- {a['account_id']} '{a['name']}' matches website '{name}'" for name, a in inactive] or ["None."]
     md += [""]
