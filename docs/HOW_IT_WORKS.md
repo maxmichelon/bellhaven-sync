@@ -97,22 +97,22 @@ Formatting only. It turns the report DataFrame into `data/MATCH_REPORT.md`: coun
 
 ## 8. `src/checks.py`
 
-A deterministic CRM health report: nine small checks, each returning failing ids with a reason. It always exits 0 and saves `data/checks_<timestamp>.md`. Historical accounts are skipped by C1–C6, and manual overrides count as matches.
+A deterministic CRM health report: nine small checks, each returning failing ids with a reason. It always exits 0 and saves `data/checks_<timestamp>.md`. Historical accounts are skipped by every check except C7 and C8, which validate those links. Manual overrides count as matches.
 
 - `run_checks(raw_accounts, website_csv, overrides)`: runs all nine.
-- `CHECKS` (line 142): the list of (name, function). Add or remove checks here.
+- `CHECKS` (line 149): the list of (name, function). Add or remove checks here.
 
 **If asked to change a check:**
-- C1 duplicate_address → line 41
-- C2 brand_parent_mismatch → line 54
-- C3 orphan_on_site → line 61
-- C4 site_location_missing → line 69
-- C5 bellhaven_not_on_site → line 80 (skips Needs Review via `active()`, and CHOW'd via `live_pool`)
-- C6 field_mismatch → line 91 (reuses `match.field_diffs`)
-- C7 duplicate_link_integrity → line 103
-- C8 chow_link_integrity → line 118
-- C9 parent_name_consistency → line 131
-- what "active" means for checks → `active()` (line 28)
+- C1 duplicate_address → line 48
+- C2 brand_parent_mismatch → line 61
+- C3 orphan_on_site → line 68
+- C4 site_location_missing → line 76
+- C5 bellhaven_not_on_site → line 87 (skips Needs Review via `active()`, and CHOW'd via `live_pool`)
+- C6 field_mismatch → line 98 (reuses `match.field_diffs`)
+- C7 duplicate_link_integrity → line 110
+- C8 chow_link_integrity → line 125
+- C9 parent_name_consistency → line 138 (skips historical via `not_historical()`)
+- what "active" means for checks → `active()` (line 30)
 
 ## 9. `src/store.py`
 

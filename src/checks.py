@@ -1,8 +1,10 @@
 """Deterministic CRM health checker. A report, not a fixer: it always exits 0.
 
 Each check is a small function: (accounts, website, matches) -> list of (id, reason).
-Historical accounts (chow_current_account or duplicate_of_account set) are not live facilities:
-C1-C6 skip them. C7-C8 check exactly those links. Manual match overrides from the decisions DB count as matches.
+Historical accounts (chow_current_account or duplicate_of_account set) are not live facilities, so EVERY
+check skips them (C1-C6 via active()/the matcher's live pool, C9 via not_historical()). The exceptions are
+C7 and C8, which exist to validate exactly those links. Manual match overrides from the decisions DB count
+as matches.
 
 Run:  python -m src.checks                         # accounts from the live API (GET only)
       python -m src.checks --accounts data/clean/accounts.csv
@@ -29,6 +31,11 @@ def active(accounts):
     """Live (not parent, not historical) accounts with status Active."""
     pool = live_pool(accounts)
     return pool[pool["status"] == "Active"]
+
+
+def not_historical(accounts):
+    """Every account (parents included) except CHOW'd / duplicate records."""
+    return accounts[~accounts["is_historical"]]
 
 
 def matched_ids(matches):
@@ -129,10 +136,10 @@ def c8_chow_link_integrity(accounts, website, matches):
 
 
 def c9_parent_name_consistency(accounts, website, matches):
-    """parent_name doesn't match the actual name of parent_id."""
-    names = dict(zip(accounts["account_id"], accounts["name"]))
+    """parent_name doesn't match the actual name of parent_id. Historical records are skipped."""
+    names = dict(zip(accounts["account_id"], accounts["name"]))  # look up parents among ALL accounts
     fails = []
-    for _, a in accounts.iterrows():
+    for _, a in not_historical(accounts).iterrows():
         expected = names.get(a["parent_id"], "<missing parent>") if a["parent_id"] else ""
         if a["parent_name"] != expected:
             fails.append((a["account_id"], f"parent_name '{a['parent_name']}' but parent_id is '{expected}'"))
