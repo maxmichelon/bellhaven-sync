@@ -172,14 +172,21 @@ The review screen: `streamlit run app.py`. It shows the latest run's pending pro
 
 - `main()`: caption, sidebar, then two tabs: Pending (filterable by type) and Decided.
 - `sidebar(pending)`: pending count per type, reviewer name, **Run pipeline** (read-only), **Run health checks** (live GET, fail count per check).
-- `card(p, ...)`: one proposal. Type badge, account and website link, before → after table (changed fields only), SOP explanation, evidence, flags, the exact note line, raw requests, the last failed attempt, and the Approve / Reject buttons.
+- `card(p, ...)`: one proposal, laid out for a data analyst rather than a developer:
+  - `headline()`: one plain-English sentence per type ("Move 'X' from Harborview Care Group to Bellhaven"), names not ids; ids go in the caption under it.
+  - `comparison_table()`: Website vs every CRM account involved (duplicate + survivor, old + new, ...). Cells that differ from the website (after normalization, `differs_from_site()`) are highlighted.
+  - `show_evidence()`: the evidence string parsed into a checklist per account (street / zip / city-state / name similarity / phone), other facts as bullets, and `FLAGS` as warnings.
+  - `sop_sentence()`: one line for CHOW / LINK_CHOW / REPARENT, e.g. "Revenue $84,000 and AR $12,400 > 0 → old account frozen, new account created (SOP)".
+  - then what changes on existing accounts, the exact note line, raw requests, the last failed attempt, and Approve / Reject.
 - `approve(p, reviewer)`: builds `CRMClient(allow_writes=True)` for this one call, then runs `executor.apply(dry_run=False)`. Only status `applied` is saved as an approved decision. Stale, failed or verify_failed are saved as attempts and the card stays with the error.
 - `reject(p, reviewer, reason)`: saves a rejected decision with the optional reason.
+- `show_recent()`: results of this session's clicks; after a successful approve it lists the account ids to look up in the CRM browser.
 - `decided_tab()`: all decisions (time, reviewer, decision, reason, applied result, error) plus all approve attempts.
 
 **If asked to change…**
-- which flags get a yellow warning → `FLAG_WORDS` (top of file)
-- the SOP one-liner → `sop_explanation`
+- which flags get a yellow warning, and their wording → `FLAGS` (top of file)
+- the SOP one-liner → `sop_sentence`
+- a card's headline → `headline`
 - what counts as success on Approve → `approve`
 
 ## 15. Schedule (`deploy/crontab.txt`, `.github/workflows/daily.yml`)
