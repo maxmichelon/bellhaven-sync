@@ -1,6 +1,6 @@
 # bellhaven-sync
 
-**Demo video:** [<PASTE LOOM LINK>](https://www.loom.com/share/2edc31db28da4682ac698308ae9b1c7d)  
+**Demo video:** [Watch the demo (Loom)](https://www.loom.com/share/2edc31db28da4682ac698308ae9b1c7d)  
 **Writeup:** [docs/WRITEUP.md](docs/WRITEUP.md)  
 **Result:** all nine CRM health checks at zero after review; re-runs propose nothing new.
 
