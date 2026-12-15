@@ -7,13 +7,20 @@ import pandas as pd
 from src.match import build_report, prepare_all
 from src.proposals import build_proposals
 
-WEBSITE = pd.read_csv("data/clean/website_locations.csv", dtype=str)
-CONTACTS = json.loads(Path("data/raw/contacts.json").read_text())
+# Frozen copies of the Phase 0 pull (commit adb4c98), so tests don't change when the live pipeline
+# refreshes data/. To refresh them on purpose, copy new files in and update the tests that break.
+FIXTURES = Path(__file__).parent / "fixtures"
+WEBSITE_CSV = FIXTURES / "website_locations.csv"
+ACCOUNTS_CSV = FIXTURES / "accounts.csv"
+CONTACTS_JSON = FIXTURES / "contacts.json"
+
+WEBSITE = pd.read_csv(WEBSITE_CSV, dtype=str)
+CONTACTS = json.loads(CONTACTS_JSON.read_text())
 
 
 def saved_accounts():
-    """Accounts from the saved CSV, shaped like API records (numbers as numbers)."""
-    df = pd.read_csv("data/clean/accounts.csv", dtype=str).fillna("")
+    """Accounts from the fixture CSV, shaped like API records (numbers as numbers)."""
+    df = pd.read_csv(ACCOUNTS_CSV, dtype=str).fillna("")
     records = df.to_dict("records")
     for r in records:
         for col in ("lifetime_revenue", "outstanding_ar"):

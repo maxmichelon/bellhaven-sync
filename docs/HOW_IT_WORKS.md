@@ -195,6 +195,7 @@ The cron line runs `python -m src.pipeline` daily at 6:00 AM local and logs to `
 
 ## 16. Tests (`tests/`)
 
+- `fixtures/`: frozen copies of the Phase 0 data (accounts, website, contacts from commit adb4c98). Tests read only these, never `data/`, so a live pipeline run can't change test results.
 - `helpers.py`: `FakeClient` (an in-memory CRM that records every call) and `proposals_for(records)`.
 - `test_normalize.py`: street equivalences, units, PO box, fallback, name rules.
 - `test_sop.py`: the four `sop_path` cases.
