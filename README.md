@@ -5,6 +5,8 @@ operator). It finds the communities on the website, matches them to CRM accounts
 fixes: re-parenting, renames, duplicates, change-of-ownership (CHOW) records and new accounts. A human
 approves each fix in a small review app. Nothing writes to the CRM without that approval.
 
+**Writeup:** results, the judgment calls, and how I used AI tools are in [docs/WRITEUP.md](docs/WRITEUP.md).
+
 ## Setup
 
 ```bash
@@ -95,8 +97,15 @@ The date is filled in at apply time, not when the proposal is made.
 
 ## How I used AI tools
 
-<<writeup>>
+I used Claude in two roles. One chat was my planner and reviewer: reading the brief, exploring the data, deciding rules, writing prompts, and checking each phase's output before moving on. Claude Code was the builder, working in phases with hard stops: read-only data pull, matching report, a dry run of every proposed API call, then the review app. Nothing wrote to the CRM until I'd read the dry run, and I approved the first five writes one at a time to confirm each field type worked.
 
-## Next steps
+To check its work: 34 pytest tests (SOP routing, CHOW touching exactly one field on the old account, a re-run producing zero new proposals, stable proposal ids), a regression diff when I swapped in the USPS normalizer (zero changed rows), and the health checker as an end-state check. Two things broke along the way and got fixed: the tests originally read live data, so they failed once the pipeline refreshed it (moved to frozen fixtures), and a commit went through with failing tests because the output was piped (tests now run unpiped and must pass before any commit).
 
-<<writeup>>
+## What I'd build next
+
+- Move contacts from inactive duplicates to the account we kept. Owosso's admissions director is still on the inactive record.
+- Split a same-address cluster when care types differ, since one campus can hold a nursing building and an assisted living building.
+- A shared database for decisions, so the scheduled job and the review app see the same state.
+- A CRM view that hides CHOW'd accounts from sales lists, so reps don't see two of the same facility.
+- For facilities that left the site, check other operators' sites to find the new owner.
+- A phone source of record, such as CMS provider data for skilled nursing, before proposing phone changes.
