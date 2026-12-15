@@ -1,11 +1,13 @@
 # bellhaven-sync
 
+**Demo video:** [<PASTE LOOM LINK>](https://www.loom.com/share/2edc31db28da4682ac698308ae9b1c7d)  
+**Writeup:** [docs/WRITEUP.md](docs/WRITEUP.md)  
+**Result:** all nine CRM health checks at zero after review; re-runs propose nothing new.
+
 Keeps a CRM's account hierarchy in sync with the public website of "Bellhaven Senior Living" (a fictional
 operator). It finds the communities on the website, matches them to CRM accounts by address, and proposes
 fixes: re-parenting, renames, duplicates, change-of-ownership (CHOW) records and new accounts. A human
 approves each fix in a small review app. Nothing writes to the CRM without that approval.
-
-**Writeup:** results, the judgment calls, and how I used AI tools are in [docs/WRITEUP.md](docs/WRITEUP.md).
 
 ## Setup
 
@@ -104,8 +106,9 @@ To check its work: 34 pytest tests (SOP routing, CHOW touching exactly one field
 ## What I'd build next
 
 - Move contacts from inactive duplicates to the account we kept. Owosso's admissions director is still on the inactive record.
-- Split a same-address cluster when care types differ, since one campus can hold a nursing building and an assisted living building.
+- A same-address guard. One address can hold two facilities (a campus with separate nursing and assisted living operators) or a shared corporate billing office. I'd route same-address clusters with different care types, unit numbers or operators to review instead of marking them duplicates, and match on a physical address field rather than billing address where one exists.
+- General hygiene checks beyond this dataset: required fields, zip/state/phone formats, parent links that point nowhere or loop, and active contacts on inactive accounts. My nine checks were built around this data's problems.
 - A shared database for decisions, so the scheduled job and the review app see the same state.
 - A CRM view that hides CHOW'd accounts from sales lists, so reps don't see two of the same facility.
 - For facilities that left the site, check other operators' sites to find the new owner.
-- A phone source of record, such as CMS provider data for skilled nursing, before proposing phone changes.
+- A phone source of record, such as CMS provider data for skilled nursing, or last-modified dates, before proposing phone changes.
