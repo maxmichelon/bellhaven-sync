@@ -246,6 +246,11 @@ def changes_table(p, accounts):
     return pd.DataFrame(rows)
 
 
+def parse_result(r):
+    """A stored result as a dict. NULL in SQLite arrives as None, or as NaN (a float) once in pandas."""
+    return json.loads(r) if isinstance(r, str) and r.strip() else {}
+
+
 def note_lines(p):
     today = date.today().isoformat()
     return [(op["path"], fill_note(op["append_note"], today)) for op in p["operations"] if op.get("append_note")]
@@ -374,7 +379,7 @@ def card(p, accounts, website, reviewer):
         if last and last["status"] != "applied":
             st.error(f"Last approve attempt ({last['attempted_at']}, {last['reviewer']}): {last['status']}. "
                      f"{last['error'] or ''}")
-            if json.loads(last["result"] or "{}").get("new_ids"):
+            if parse_result(last["result"]).get("new_ids"):
                 st.warning("That attempt created a new account before failing. Check the CRM before retrying.")
 
         left, right = st.columns([1, 2])
@@ -393,8 +398,7 @@ def decided_tab():
     if decisions.empty:
         st.write("No decisions yet.")
     else:
-        decisions["applied result"] = decisions["result"].map(
-            lambda r: json.loads(r).get("status", "") if r else "")
+        decisions["applied result"] = decisions["result"].map(lambda r: parse_result(r).get("status", ""))
         st.dataframe(decisions[["decided_at", "reviewer", "decision", "proposal_id", "reason", "applied_at",
                                 "applied result", "error"]], hide_index=True, width="stretch")
     attempts = pd.DataFrame(store.all_attempts())
